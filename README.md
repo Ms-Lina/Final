@@ -1,6 +1,22 @@
 # MenyAI
 
-AI-powered literacy platform (Kinyarwanda). **Mobile app** (React Native/Expo), **backend** (Node.js + Express + Firebase), and **admin panel** (React) for managing lessons, users, and progress.
+AI-powered literacy platform (Kinyarwanda). This repo contains a **mobile app** (React Native/Expo), a **backend API** (Node.js + Express + Firebase Admin SDK), and an **admin panel** (React/Vite) for managing lessons, users, and progress.
+
+---
+
+## Table of contents
+
+- [Project structure](#project-structure)
+- [Prerequisites](#prerequisites)
+- [Run locally (moderator quick start)](#run-locally-moderator-quick-start)
+- [Firebase setup](#firebase-setup)
+- [Environment variables](#environment-variables)
+- [Firebase CLI (deploy rules)](#firebase-cli-deploy-rules)
+- [Deploy backend](#deploy-backend)
+- [Admin panel (production)](#admin-panel-production)
+- [API overview](#api-overview)
+- [Building the Android APK](#building-the-android-apk)
+- [Troubleshooting](#troubleshooting)
 
 ---
 
@@ -31,14 +47,16 @@ MenyAI/
 
 ## Prerequisites
 
-- **Node.js** 18+
-- **pnpm** (or npm)
-- **Firebase project** (Auth + Firestore)
-- **Firebase CLI** (optional, for deploying rules)
+- **Node.js**: 18+ (recommended: Node 20 LTS). Verify: `node -v`
+- **pnpm**: recommended (repo pins pnpm in root `package.json`). Install: `npm i -g pnpm`
+- **Firebase project**: required for full functionality (Firestore + Firebase Auth + service account for backend)
+- **Optional**: Firebase CLI for deploying Firestore rules (`npm i -g firebase-tools`)
 
 ---
 
-## Quick start
+## Run locally (moderator quick start)
+
+These commands are written for **Windows + PowerShell**, but work similarly on macOS/Linux.
 
 ### Install (from repo root)
 
@@ -49,25 +67,49 @@ cd admin-panel && pnpm install && cd ..
 cd mobile && pnpm install && cd ..
 ```
 
-### Backend
+### Configure environment variables (required)
+
+- Backend: copy `backend/.env.example` → `backend/.env` and configure Firebase credentials (see [Firebase setup](#firebase-setup)).
+- Mobile: copy `mobile/.env.example` → `mobile/.env` (recommended for APK/production; optional for local dev).
+- Admin panel: copy `admin-panel/.env.example` → `admin-panel/.env` (optional; mainly for production builds).
+
+Checklist: see `ENVIRONMENTS.md`.
+
+### Backend (Terminal 1)
 
 ```bash
 cd backend
-cp .env.example .env
-# Edit .env: GOOGLE_APPLICATION_CREDENTIALS or FIREBASE_SERVICE_ACCOUNT_JSON (see Firebase below)
+copy .env.example .env
+# Edit backend/.env: GOOGLE_APPLICATION_CREDENTIALS or FIREBASE_SERVICE_ACCOUNT_JSON (see Firebase below)
 pnpm start
 ```
 
-Runs at **http://localhost:4000**. Check **http://localhost:4000/health**.
+Runs at **http://localhost:4000**. Check **http://localhost:4000/health** (`"firebase": true` when configured).
 
-### Mobile app
+### Admin panel (Terminal 2)
+
+```bash
+cd admin-panel
+pnpm dev
+```
+
+Opens at **http://localhost:3000**.
+
+Notes:
+- In dev, `admin-panel` proxies `/api/*` to `http://localhost:4000` (so the UI can call the backend without CORS issues).
+- Login: **Admin / 123** works when `ADMIN_SECRET` is not set (mock reviewer flow). If you set `ADMIN_SECRET` in `backend/.env`, the admin panel will use it.
+
+### Mobile app (Terminal 3)
 
 ```bash
 cd mobile
 pnpm start
 ```
 
-Press **a** (Android) or **i** (iOS), or scan QR with Expo Go. Auth: Firebase phone + PIN.
+Press **a** (Android) or **i** (iOS), or scan QR with Expo Go.
+
+Important networking note (Android emulator):
+- `localhost` inside the emulator is not your PC. The app uses `http://10.0.2.2:4000` for the backend when running on an Android emulator.
 
 ### Run on Android emulator
 
@@ -81,15 +123,6 @@ pnpm android
 This starts Metro if needed, boots/uses the connected Android emulator, and installs the app package `com.menyai.kwigarwanda`.
 
 If Metro is already running, you can also press **a** in the Expo terminal to open the app on Android.
-
-### Admin panel
-
-```bash
-cd admin-panel
-pnpm dev
-```
-
-Opens at **http://localhost:3000**. Login **Admin** / **123** (mock) or your `ADMIN_SECRET`. Backend URL defaults to `http://localhost:4000` in dev.
 
 ---
 
@@ -114,7 +147,12 @@ Opens at **http://localhost:3000**. Login **Admin** / **123** (mock) or your `AD
 
 ### Mobile app config
 
-In Firebase Console add Android/iOS apps; download `google-services.json` and `GoogleService-Info.plist` into **mobile/** and configure **mobile/lib/firebase.ts** (or use Expo config).
+This repo already includes `mobile/google-services.json` and `mobile/GoogleService-Info.plist` for the Firebase project in `.firebaserc` (`menyai-27cfc`).
+
+If you want to run against your own Firebase project instead:
+1. In Firebase Console add Android/iOS apps.
+2. Download `google-services.json` and `GoogleService-Info.plist` into **`mobile/`** (replace the existing files).
+3. Ensure the Android package name matches `com.menyai.kwigarwanda` (see `mobile/app.json`).
 
 ---
 
@@ -398,3 +436,26 @@ gradlew.bat assembleRelease   # Windows
 ## Capstone alignment (summary)
 
 Modules: Basic Literacy (Imirongo, Inyuguti), Everyday Numbers (Imibare), Practical Life Skills (Ubuzima n'ubucuruzi). AI: on-demand, Kinyarwanda, context-aware, logged server-side. Offline: lesson list and detail cached. Profile: Intara / Akarere / Umurenge. Pilot: lastActivityAt on submit and ping; AI logs include sessionId.
+
+---
+
+## Troubleshooting
+
+### `/health` shows `"firebase": false` or APIs return `503`
+
+- Ensure `backend/.env` exists (copy from `backend/.env.example`).
+- Configure **one** of:
+  - `GOOGLE_APPLICATION_CREDENTIALS=../path-to-service-account.json` (recommended locally), or
+  - `FIREBASE_SERVICE_ACCOUNT_JSON=...` (one-line JSON)
+- Restart the backend after editing `.env`.
+
+### Mobile app can’t reach backend
+
+- **Android emulator**: backend should be `http://10.0.2.2:4000` (not `localhost`).
+- **Physical phone (Expo Go)**: backend should be your PC’s LAN IP, e.g. `http://192.168.1.10:4000` (same Wi‑Fi).
+
+### `pnpm` not found
+
+```bash
+npm i -g pnpm
+```
